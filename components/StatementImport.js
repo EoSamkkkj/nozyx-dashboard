@@ -88,6 +88,7 @@ export default function StatementImport({ data, commit, onClose, onSaved }) {
   const on = rows.filter((r) => r.on);
   const ins = on.filter((r) => r.type === 'in');
   const outs = on.filter((r) => r.type === 'out');
+  const cxs = on.filter((r) => r.type === 'cx');
   const sum = (l) => l.reduce((t, r) => t + r.amount, 0);
   const existing = useMemo(() => ({
     exp: (data.expenses || []).filter((x) => x.date.slice(0, 7) === month).length,
@@ -105,12 +106,16 @@ export default function StatementImport({ data, commit, onClose, onSaved }) {
         d.expenses = (d.expenses || []).filter((x) => !months.has(x.date.slice(0, 7)));
         d.incomes = (d.incomes || []).filter((x) => !months.has(x.date.slice(0, 7)));
       }
-      d.expenses = [...outs.map((r) => ({ id: uid(), date: r.date, amount: r.amount, category: r.category, note: r.desc })), ...(d.expenses || [])];
+      d.expenses = [
+        ...outs.map((r) => ({ id: uid(), date: r.date, amount: r.amount, category: r.category, note: r.desc })),
+        ...cxs.map((r) => ({ id: uid(), date: r.date, amount: r.amount, category: 'Caixinha', kind: r.kind, note: r.desc })),
+        ...(d.expenses || []),
+      ];
       d.incomes = [...ins.map((r) => ({ id: uid(), date: r.date, amount: r.amount, note: r.desc })), ...(d.incomes || [])];
       if (acc != null || inv != null || note.trim()) {
         d.balances = [{ id: uid(), month, account: acc, invested: inv, note: note.trim(), savedAt: new Date().toISOString() }, ...(d.balances || []).filter((x) => x.month !== month)];
       }
-    }, `Extrato de ${monthLabel(month)} lançado: ${ins.length} entradas e ${outs.length} saídas.`);
+    }, `Extrato de ${monthLabel(month)} lançado: ${ins.length} entradas, ${outs.length} saídas e ${cxs.length} da caixinha.`);
     if (ok) { onSaved?.(month); onClose(); }
   }
 
@@ -145,12 +150,13 @@ export default function StatementImport({ data, commit, onClose, onSaved }) {
         <div className="stmt-sum">
           <div><span>⬇ Entrou</span><b className="in">{money(sum(ins))}</b><small>{ins.length} lançamentos</small></div>
           <div><span>⬆ Saiu</span><b className="out">{money(sum(outs))}</b><small>{outs.length} lançamentos</small></div>
-          <div><span>Sobrou</span><b>{money(sum(ins) - sum(outs))}</b></div>
+          <div><span>Sobrou</span><b>{money(sum(ins) - sum(outs) - sum(cxs.filter((r) => r.kind !== 'resgate')) + sum(cxs.filter((r) => r.kind === 'resgate')))}</b><small>{cxs.length ? 'já tirando a caixinha' : ''}</small></div>
         </div>
 
         <div className="seg" role="tablist">
           <button className={tab === 'in' ? 'on' : ''} onClick={() => setTab('in')}>Entradas ({rows.filter((r) => r.type === 'in').length})</button>
           <button className={tab === 'out' ? 'on' : ''} onClick={() => setTab('out')}>Saídas ({rows.filter((r) => r.type === 'out').length})</button>
+          <button className={tab === 'cx' ? 'on' : ''} onClick={() => setTab('cx')}>🐷 Caixinha ({rows.filter((r) => r.type === 'cx').length})</button>
         </div>
 
         <ul className="paste-list">
@@ -162,16 +168,22 @@ export default function StatementImport({ data, commit, onClose, onSaved }) {
                 <span className="faint">{brDate(r.date)}{r.unsure ? ' · confira se é saída' : ''}</span>
                 <div className="row" style={{ gap: 6 }}>
                   {r.type === 'out' && (
-                    <select value={r.category} onChange={(e) => upd(r.key, { category: e.target.value })}>
+                    <select value={r.category} onChange={(e) => upd(r.key, e.target.value === 'Caixinha' ? { type: 'cx', kind: 'deposito', category: 'Caixinha' } : { category: e.target.value })}>
                       {CATEGORIES.map((k) => <option key={k} value={k}>{k}</option>)}
                     </select>
                   )}
-                  <button type="button" className="btn sm ghost" onClick={() => upd(r.key, { type: r.type === 'in' ? 'out' : 'in', unsure: false })}>
-                    {r.type === 'in' ? 'É saída' : 'É entrada'}
-                  </button>
+                  {r.type === 'cx' ? (
+                    <button type="button" className="btn sm ghost" onClick={() => upd(r.key, { kind: r.kind === 'resgate' ? 'deposito' : 'resgate' })}>
+                      {r.kind === 'resgate' ? '↩️ Tirou (trocar)' : '🐷 Guardou (trocar)'}
+                    </button>
+                  ) : (
+                    <button type="button" className="btn sm ghost" onClick={() => upd(r.key, { type: r.type === 'in' ? 'out' : 'in', unsure: false })}>
+                      {r.type === 'in' ? 'É saída' : 'É entrada'}
+                    </button>
+                  )}
                 </div>
               </div>
-              <span className={`v ${r.type === 'in' ? 'in' : 'out'}`}>{r.type === 'in' ? '+' : '−'}{money(r.amount)}</span>
+              <span className={`v ${r.type === 'in' ? 'in' : r.type === 'cx' ? 'inv' : 'out'}`}>{r.type === 'in' ? '+' : r.type === 'cx' ? '' : '−'}{money(r.amount)}</span>
             </li>
           ))}
           {!shown.length && <li className="faint">Nada aqui.</li>}
@@ -181,9 +193,9 @@ export default function StatementImport({ data, commit, onClose, onSaved }) {
           <h3>Patrimônio no fim do mês (opcional)</h3>
           <div className="grid2">
             <Field label="Saldo em conta" hint="Preenchido com o saldo final do extrato, se achei."><MoneyInput value={account} onChange={(e) => setAccount(e.target.value)} /></Field>
-            <Field label="Quanto tem investido" hint="Caixinha, CDB, poupança…"><MoneyInput value={invested} onChange={(e) => setInvested(e.target.value)} /></Field>
+            <Field label="Quanto tem na caixinha" hint="O total guardado no fim do mês."><MoneyInput value={invested} onChange={(e) => setInvested(e.target.value)} /></Field>
           </div>
-          <Field label="Observação"><textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: além da conta, tenho R$ 2.000 numa caixinha do banco" /></Field>
+          <Field label="Observação"><textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: além da conta, tenho R$ 2.000 em outra caixinha" /></Field>
         </div>
 
         {(existing.exp > 0 || existing.inc > 0) && (
@@ -193,7 +205,7 @@ export default function StatementImport({ data, commit, onClose, onSaved }) {
           </label>
         )}
         {error && <p className="alert">{error}</p>}
-        <button className="btn primary" onClick={save}>Lançar {ins.length} entradas e {outs.length} saídas</button>
+        <button className="btn primary" onClick={save}>Lançar {ins.length} entradas, {outs.length} saídas e {cxs.length} da caixinha</button>
       </div>
     </Modal>
   );

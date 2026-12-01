@@ -1,31 +1,39 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { CATEGORIES, PERIODS, brDate, cashSummary, money, parseMoney, parseStatement, periodRange, todaySP, uid } from '@/lib/model';
-import { PlanBars } from './Charts';
+import { CATEGORIES, GROUP_INFO, PERIODS, brDate, caixinhaKind, cashSummary, money, parseMoney, parseStatement, periodRange, todaySP, uid } from '@/lib/model';
 import { CountUp } from './Intro';
 import { Field, Icon, Modal, MoneyInput } from './ui';
 import StatementImport from './StatementImport';
 
-const CAT_ICON = { 'Tráfego pago': '📣', Ferramentas: '🧰', Equipamento: '🎧', Freelancer: '🤝', Impostos: '🧾', 'Alimentação': '🛒', Transporte: '⛽', Pet: '🐾', Comprinhas: '🛍️', Investimento: '📈', Retirada: '👛', Reserva: '🐷', Outros: '📦' };
+const CAT_ICON = Object.fromEntries(CATEGORIES.map((c) => [c, GROUP_INFO[c].icon]));
 const OPTS = PERIODS.filter(([k]) => k !== 'custom');
+const VIEWS = [['resumo', '📊 Resumo'], ['caixinha', '🐷 Caixinha'], ['trafego', '📣 Tráfego'], ['ferramentas', '🧰 Ferramentas'], ['diadia', '🏠 Dia a dia']];
+const GROUP_TEXT = {
+  trafego: 'Anúncios no Facebook / Meta: dinheiro investido para trazer cliente.',
+  ferramentas: 'Claude, ChatGPT, Google e outras assinaturas de trabalho.',
+  diadia: 'Casa, ração dos bichos, mercado, posto e Pix para pessoas.',
+  caixinha: 'Dinheiro guardado no cofrinho. Não conta como gasto.',
+};
 
-/** Cofre: o que entrou, o que saiu (tráfego, ferramentas, retiradas) e o que sobrou. */
+/** Cofre: o que entrou, para onde foi (caixinha, tráfego, ferramentas, dia a dia) e o que sobrou. */
 export default function Cofre({ data, commit, readOnly }) {
   const [period, setPeriod] = useState('mes');
+  const [view, setView] = useState('resumo');
   const [form, setForm] = useState(false);
   const [paste, setPaste] = useState(false);
   const [pdf, setPdf] = useState(false);
   const today = todaySP();
   const [a, b] = periodRange(period, data, today);
   const c = useMemo(() => cashSummary(data, a, b), [data, a, b]);
-  const pct = c.entrou ? Math.round((c.gastou / c.entrou) * 100) : 0;
   const bal = (data.balances || []).find((x) => x.month <= b.slice(0, 7));
 
   const remove = (x) => {
-    if (!confirm(`Apagar a saída de ${money(x.amount)} (${x.category}) do dia ${brDate(x.date)}?`)) return;
-    commit((d) => { d.expenses = d.expenses.filter((e) => e.id !== x.id); }, 'Saída apagada.');
+    if (!confirm(`Apagar ${money(x.amount)} (${x.category}) do dia ${brDate(x.date)}?`)) return;
+    commit((d) => { d.expenses = d.expenses.filter((e) => e.id !== x.id); }, 'Lançamento apagado.');
   };
+
+  const pct = (v) => (c.entrou ? Math.round((v / c.entrou) * 100) : 0);
 
   return (
     <>
@@ -35,90 +43,138 @@ export default function Cofre({ data, commit, readOnly }) {
             <button key={k} className={period === k ? 'on' : ''} onClick={() => setPeriod(k)}>{l}</button>
           ))}
         </div>
-        <p className="cofre-label">Sobrou no caixa</p>
-        <p className={`cofre-value${c.liquido < 0 ? ' neg' : ''}`}><CountUp value={c.liquido} /></p>
-        <p className="cofre-sub">{a === b ? brDate(a) : `${brDate(a)} a ${brDate(b)}`}</p>
+        <p className="cofre-label">Sobrou no período</p>
+        <p className={`cofre-value${c.sobrou < 0 ? ' neg' : ''}`}><CountUp value={c.sobrou} /></p>
+        <p className="cofre-sub">{a === b ? brDate(a) : `${brDate(a)} a ${brDate(b)}`}{c.fromStatement ? ' · pelo extrato do banco' : ''}</p>
         <div className="cofre-stats">
-          <div><span>⬇ Entrou</span><b className="in"><CountUp value={c.entrou} /></b></div>
-          <div><span>⬆ Gastou</span><b className="out"><CountUp value={c.gastou} /></b></div>
-          <div><span>📈 Investiu</span><b className="inv"><CountUp value={c.investiu} /></b></div>
+          <div><span>💰 Entrou</span><b className="in"><CountUp value={c.entrou} /></b></div>
+          <div><span>📤 Saiu</span><b className="out"><CountUp value={c.gastos} /></b></div>
+          <div><span>🏦 Na conta</span><b>{bal?.account != null ? money(bal.account) : '—'}</b></div>
         </div>
-        {c.entrou > 0 && (
-          <>
-            <div className="cofre-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, pct)}%` }} /></div>
-            <p className="cofre-sub" style={{ marginTop: 6 }}>{pct}% do que entrou foi gasto{c.fromStatement ? ' · entradas pelo extrato do banco' : ''}</p>
-          </>
-        )}
       </section>
 
       {!readOnly && (
         <div className="cofre-actions">
-          <button className="btn primary wide" onClick={() => setPdf(true)}><Icon name="subir" size={16} /> Subir extrato do banco (PDF)</button>
-          <button className="btn" onClick={() => setForm(true)}><Icon name="plus" size={16} /> Registrar saída</button>
+          <button className="btn primary wide" onClick={() => setPdf(true)}><Icon name="subir" size={16} /> Subir extrato do Mercado Pago (PDF)</button>
+          <button className="btn" onClick={() => setForm(true)}><Icon name="plus" size={16} /> Registrar</button>
           <button className="btn" onClick={() => setPaste(true)}><Icon name="ticket" size={16} /> Colar lista</button>
         </div>
       )}
 
-      {bal && (bal.account != null || bal.invested != null || bal.note) && (
-        <div className="card patrimonio">
-          <div className="card-title"><h2>Patrimônio</h2><span className="faint">fim de {bal.month.slice(5)}/{bal.month.slice(0, 4)}</span></div>
-          <div className="stmt-sum">
-            <div><span>Na conta</span><b>{bal.account != null ? money(bal.account) : '—'}</b></div>
-            <div><span>Investido</span><b className="inv">{bal.invested != null ? money(bal.invested) : '—'}</b></div>
-            <div><span>Total</span><b className="in">{money((bal.account || 0) + (bal.invested || 0))}</b></div>
-          </div>
-          {bal.note && <p className="muted" style={{ fontSize: 13.5, marginTop: 10, whiteSpace: 'pre-wrap' }}>{bal.note}</p>}
-        </div>
-      )}
-
-      <div className="split" style={{ marginTop: 0 }}>
-        <div className="card">
-          <div className="card-title"><h2>Para onde foi o dinheiro</h2></div>
-          {c.byCat.length ? <PlanBars rows={c.byCat} field="value" format={money} /> : <p className="faint">Nenhuma saída no período.</p>}
-        </div>
-        <div className="card">
-          <div className="card-title"><h2>Saídas</h2><span className="faint">{c.list.length}</span></div>
-          {c.list.length ? (
-            <ul className="rank scroll">
-              {c.list.map((x) => (
-                <li key={x.id}>
-                  <span className="cat-ic">{CAT_ICON[x.category] || '📦'}</span>
-                  <div className="grow"><b>{x.category}</b><span className="faint">{brDate(x.date)}{x.note && ` · ${x.note}`}</span></div>
-                  <span className="v out">−{money(x.amount)}</span>
-                  {!readOnly && <button className="x-mini" aria-label="Apagar saída" onClick={() => remove(x)}>×</button>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="faint">{readOnly ? 'Nenhuma saída registrada no período.' : 'Toque em “Registrar saída” quando tirar dinheiro para tráfego pago, ferramentas ou uma retirada.'}</p>
-          )}
-        </div>
+      <div className="seg cofre-views">
+        {VIEWS.map(([k, l]) => (
+          <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>
+        ))}
       </div>
-      {c.incomes.length > 0 && (
-        <div className="card" style={{ marginTop: 14 }}>
-          <div className="card-title"><h2>Entradas do extrato</h2><span className="faint">{c.incomes.length} · {money(c.incomes.reduce((t, x) => t + x.amount, 0))}</span></div>
-          <ul className="rank scroll">
-            {c.incomes.map((x) => (
-              <li key={x.id}>
-                <span className="cat-ic">💰</span>
-                <div className="grow"><b>{x.note || 'Entrada'}</b><span className="faint">{brDate(x.date)}</span></div>
-                <span className="v in">+{money(x.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <p className="faint foot-note">“Entrou”: nos meses com extrato do banco, vale o extrato; nos outros, os pagamentos registrados nas vendas. “Sobrou” = entrou − gastou − investiu.</p>
 
-      {form && <ExpenseForm commit={commit} onClose={() => setForm(false)} />}
+      {view === 'resumo' ? (
+        <>
+          <div className="group-grid">
+            {['caixinha', 'trafego', 'ferramentas', 'diadia'].map((k) => {
+              const g = c.groups[k];
+              const value = k === 'caixinha' ? c.guardou : g.total;
+              return (
+                <button key={k} className={`card group-tile g-${k}`} onClick={() => setView(k)}>
+                  <span className="g-ic">{g.icon}</span>
+                  <span className="g-name">{g.name}</span>
+                  <b className="g-val"><CountUp value={value} /></b>
+                  <span className="faint">{k === 'caixinha' ? (bal?.invested != null ? `tem ${money(bal.invested)} guardado` : 'guardado no período') : `${pct(value)}% do que entrou · ${g.list.length} lanç.`}</span>
+                </button>
+              );
+            })}
+          </div>
+          {c.entrou > 0 && (
+            <div className="card" style={{ marginTop: 14 }}>
+              <div className="card-title"><h2>Para onde foi o que entrou</h2></div>
+              <div className="stack-bar">
+                {['trafego', 'ferramentas', 'diadia', 'caixinha'].map((k) => {
+                  const v = k === 'caixinha' ? Math.max(0, c.guardou) : c.groups[k].total;
+                  return v > 0 ? <i key={k} className={`g-${k}`} style={{ width: `${Math.min(100, pct(v))}%` }} title={c.groups[k].name} /> : null;
+                })}
+              </div>
+              <div className="legend" style={{ marginTop: 10, flexWrap: 'wrap' }}>
+                {['trafego', 'ferramentas', 'diadia', 'caixinha'].map((k) => <span key={k}><i className={`g-${k}`} />{c.groups[k].short}</span>)}
+                <span><i style={{ background: 'var(--line-2)' }} />Sobrou</span>
+              </div>
+            </div>
+          )}
+          {c.incomes.length > 0 && (
+            <div className="card" style={{ marginTop: 14 }}>
+              <div className="card-title"><h2>Entradas do extrato</h2><span className="faint">{c.incomes.length} · {money(c.incomes.reduce((t, x) => t + x.amount, 0))}</span></div>
+              <ul className="rank scroll">
+                {c.incomes.map((x) => (
+                  <li key={x.id}>
+                    <span className="cat-ic">💰</span>
+                    <div className="grow"><b>{x.note || 'Entrada'}</b><span className="faint">{brDate(x.date)}</span></div>
+                    <span className="v in">+{money(x.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {bal?.note && <div className="card" style={{ marginTop: 14 }}><div className="card-title"><h2>Observação do mês</h2></div><p className="muted" style={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{bal.note}</p></div>}
+        </>
+      ) : (
+        <GroupView g={c.groups[view]} k={view} c={c} bal={bal} pct={pct} readOnly={readOnly} remove={remove} />
+      )}
+
+      <p className="faint foot-note">“Entrou”: nos meses com extrato do banco, vale o extrato; nos outros, os pagamentos das vendas. “Sobrou” = entrou − saiu − o que foi para a caixinha.</p>
+
+      {form && <ExpenseForm commit={commit} onClose={() => setForm(false)} preset={view !== 'resumo' ? c.groups[view].name : 'Tráfego pago'} />}
       {pdf && <StatementImport data={data} commit={commit} onClose={() => setPdf(false)} onSaved={(m) => setPeriod(m === today.slice(0, 7) ? 'mes' : 'mesant')} />}
       {paste && <PasteForm data={data} commit={commit} onClose={() => setPaste(false)} />}
     </>
   );
 }
 
-function ExpenseForm({ commit, onClose }) {
-  const [f, setF] = useState({ amount: '', category: 'Tráfego pago', date: todaySP(), note: '' });
+function GroupView({ g, k, c, bal, pct, readOnly, remove }) {
+  const caixinha = k === 'caixinha';
+  return (
+    <div className="card">
+      <div className="card-title">
+        <div>
+          <h2>{g.icon} {g.name}</h2>
+          <p className="faint" style={{ marginTop: 2, fontSize: 13 }}>{GROUP_TEXT[k]}</p>
+        </div>
+      </div>
+      <div className="stmt-sum" style={{ marginBottom: 12 }}>
+        {caixinha ? (
+          <>
+            <div><span>Guardou</span><b className="inv">{money(g.total)}</b></div>
+            <div><span>Tirou</span><b className="out">{money(c.resgatou)}</b></div>
+            <div><span>Tem na caixinha</span><b className="in">{bal?.invested != null ? money(bal.invested) : '—'}</b></div>
+          </>
+        ) : (
+          <>
+            <div><span>Total</span><b className="out">{money(g.total)}</b></div>
+            <div><span>Do que entrou</span><b>{pct(g.total)}%</b></div>
+            <div><span>Lançamentos</span><b>{g.list.length}</b></div>
+          </>
+        )}
+      </div>
+      {g.list.length ? (
+        <ul className="rank scroll">
+          {g.list.map((x) => {
+            const back = caixinha && x.kind === 'resgate';
+            return (
+              <li key={x.id}>
+                <span className="cat-ic">{back ? '↩️' : g.icon}</span>
+                <div className="grow"><b>{x.note || (back ? 'Tirou da caixinha' : g.name)}</b><span className="faint">{brDate(x.date)}{caixinha ? (back ? ' · tirou' : ' · guardou') : ''}</span></div>
+                <span className={`v ${back ? 'in' : caixinha ? 'inv' : 'out'}`}>{back ? '+' : caixinha ? '' : '−'}{money(x.amount)}</span>
+                {!readOnly && <button className="x-mini" aria-label="Apagar" onClick={() => remove(x)}>×</button>}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="faint">Nada neste período.</p>
+      )}
+    </div>
+  );
+}
+
+function ExpenseForm({ commit, onClose, preset = 'Tráfego pago' }) {
+  const [f, setF] = useState({ amount: '', category: preset, kind: 'deposito', date: todaySP(), note: '' });
   const [error, setError] = useState('');
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
@@ -128,13 +184,13 @@ function ExpenseForm({ commit, onClose }) {
     if (!amount || Number.isNaN(amount) || amount <= 0) return setError('Informe o valor. Ex.: 200 ou 150,50.');
     if (!f.date) return setError('Escolha a data.');
     const ok = await commit((d) => {
-      d.expenses = [{ id: uid(), amount, category: f.category, date: f.date, note: f.note.trim() }, ...(d.expenses || [])];
-    }, `Saída de ${money(amount)} registrada.`);
+      d.expenses = [{ id: uid(), amount, category: f.category, kind: f.category === 'Caixinha' ? f.kind : undefined, date: f.date, note: f.note.trim() }, ...(d.expenses || [])];
+    }, f.category === 'Caixinha' ? `Caixinha: ${f.kind === 'resgate' ? 'tirou' : 'guardou'} ${money(amount)}.` : `Saída de ${money(amount)} registrada.`);
     if (ok) onClose();
   }
 
   return (
-    <Modal title="Registrar saída" sub="Todo gasto que saiu da conta" onClose={onClose}>
+    <Modal title="Registrar" sub="Gasto, anúncio, ferramenta ou caixinha" onClose={onClose}>
       <form className="stack" onSubmit={save}>
         <Field label="Valor" required><MoneyInput value={f.amount} onChange={set('amount')} autoFocus /></Field>
         <div className="field">
@@ -145,12 +201,18 @@ function ExpenseForm({ commit, onClose }) {
             ))}
           </div>
         </div>
+        {f.category === 'Caixinha' && (
+          <div className="seg" style={{ alignSelf: 'flex-start' }}>
+            <button type="button" className={f.kind === 'deposito' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'deposito' }))}>🐷 Guardei</button>
+            <button type="button" className={f.kind === 'resgate' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'resgate' }))}>↩️ Tirei</button>
+          </div>
+        )}
         <div className="grid2">
           <Field label="Data" required><input type="date" value={f.date} onChange={set('date')} /></Field>
           <Field label="Observação"><input value={f.note} onChange={set('note')} placeholder="Ex.: campanha Instagram" /></Field>
         </div>
         {error && <p className="alert">{error}</p>}
-        <button className="btn primary">Registrar saída</button>
+        <button className="btn primary">Registrar</button>
       </form>
     </Modal>
   );
@@ -179,13 +241,13 @@ function PasteForm({ data, commit, onClose }) {
     if (!chosen.length) return setError('Nenhuma linha marcada.');
     if (!date) return setError('Escolha a data.');
     const ok = await commit((d) => {
-      d.expenses = [...chosen.map((r) => ({ id: uid(), amount: r.amount, category: r.category, date, note: r.name })), ...(d.expenses || [])];
+      d.expenses = [...chosen.map((r) => ({ id: uid(), amount: r.amount, category: r.category, kind: r.category === 'Caixinha' ? caixinhaKind(r.name) : undefined, date, note: r.name })), ...(d.expenses || [])];
     }, `${chosen.length} saída${chosen.length === 1 ? '' : 's'} lançada${chosen.length === 1 ? '' : 's'}: ${money(total)}.`);
     if (ok) onClose();
   }
 
   return (
-    <Modal wide title="Colar extrato" sub="Cole a lista de gastos do mês: uma linha por gasto, com o nome e o valor" onClose={onClose}>
+    <Modal wide title="Colar lista" sub="Cole a lista de gastos do mês: uma linha por gasto, com o nome e o valor" onClose={onClose}>
       <div className="stack">
         <textarea rows={rows.length ? 3 : 8} value={text} onChange={(e) => read(e.target.value)} placeholder={'Facebook — R$ 339,22' + String.fromCharCode(10) + 'Claude AI — R$ 113,85' + String.fromCharCode(10) + 'Supermercado — R$ 20,00'} />
         {rows.length > 0 && (
