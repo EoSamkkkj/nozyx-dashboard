@@ -9,15 +9,18 @@ const NEW = '__novo';
 export default function SaleForm({ data, commit, preset, onClose, openSale }) {
   const editing = preset.sale;
   const s0 = editing || {};
+  // venda vinda de um Pix do extrato: cliente, data e valor já preenchidos (e o recebimento também)
+  const pix = !editing && preset.pix;
+  const pixClient = pix && data.clients.find((c) => c.name.trim().toLowerCase() === pix.name.trim().toLowerCase());
   const [f, setF] = useState(() => ({
-    clientId: s0.clientId || preset.clientId || (data.clients.length ? '' : NEW),
-    newClient: '',
+    clientId: s0.clientId || preset.clientId || (pix ? pixClient?.id || NEW : data.clients.length ? '' : NEW),
+    newClient: pix && !pixClient ? pix.name : '',
     description: s0.description || '',
-    date: s0.date || todaySP(),
-    planId: editing ? s0.planId || '' : data.plans[0]?.id || '',
+    date: s0.date || pix?.date || todaySP(),
+    planId: editing ? s0.planId || '' : pix ? '' : data.plans[0]?.id || '',
     qty: String(s0.qty || 1),
     mode: s0.mode || 'unit',
-    unitPrice: editing ? moneyInput(s0.unitPrice) : moneyInput(data.plans[0]?.price ?? null),
+    unitPrice: editing ? moneyInput(s0.unitPrice) : pix ? moneyInput(pix.amount) : moneyInput(data.plans[0]?.price ?? null),
     packageTotal: editing && s0.mode === 'package' ? moneyInput(s0.packageTotal) : '',
     addition: s0.addition ? moneyInput(s0.addition) : '',
     additionReason: s0.additionReason || '',
@@ -26,8 +29,8 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
     status: s0.status || 'iniciar',
     notes: s0.notes || '',
     origin: s0.origin || '',
-    payAmount: '',
-    payDate: todaySP(),
+    payAmount: pix ? moneyInput(pix.amount) : '',
+    payDate: pix?.date || todaySP(),
     payMethod: 'Pix',
   }));
   const [error, setError] = useState('');
@@ -195,7 +198,7 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
         </details>
 
         {!editing && (
-          <details className="more">
+          <details className="more" open={pix ? true : undefined}>
             <summary>Já recebeu algum valor? (entrada)</summary>
             <div className="grid3">
               <Field label="Valor recebido"><MoneyInput value={f.payAmount} onChange={set('payAmount')} /></Field>

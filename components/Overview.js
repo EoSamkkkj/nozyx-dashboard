@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { PERIODS, addDays, brDate, byOrigin, clientRanking, streak, diffDays, forecast, records, goalProgress, monthRace, money, periodRange, series, summary, todaySP } from '@/lib/model';
+import { PERIODS, addDays, brDate, byOrigin, clientRanking, profit, streak, diffDays, forecast, records, goalProgress, monthRace, money, periodRange, series, summary, todaySP } from '@/lib/model';
 import { EvolutionChart, MonthRaceChart, PlanBars } from './Charts';
 import { Icon } from './ui';
 import { CountUp } from './Intro';
@@ -22,6 +22,7 @@ export default function Overview({ data, newSale, go, openSale, hidden, toggleHi
   const rank = useMemo(() => clientRanking(data, today), [data, today]);
   const st = useMemo(() => streak(data, today), [data, today]);
   const origins = useMemo(() => byOrigin(data, a, b), [data, a, b]);
+  const pf = useMemo(() => profit(data, a, b), [data, a, b]);
 
   if (!data.sales.length) {
     return (
@@ -66,6 +67,8 @@ export default function Overview({ data, newSale, go, openSale, hidden, toggleHi
         <Kpi icon="ticket" tone="ok" label="Ticket médio" value={<CountUp value={s.ticket} delay={500} />} note="por venda" />
       </div>
 
+
+      {(pf.trafego > 0 || pf.ferramentas > 0) && <ProfitCard pf={pf} go={go} />}
 
       <MonthCard race={race} fc={fc} />
 
@@ -357,6 +360,31 @@ function DayGoal({ sold, goal }) {
     <div className="daygoal">
       <div className="daygoal-bar"><i style={{ width: `${pct}%` }} className={done ? 'done' : ''} /></div>
       <p>{done ? <>Meta do dia batida! 🎯 <b>+{money(sold - goal)}</b></> : <>Faltam <b>{money(goal - sold)}</b> para a meta de hoje ({money(goal)})</>}</p>
+    </div>
+  );
+}
+
+/** Lucro de verdade: o que entrou menos anúncios e ferramentas, e quanto cada R$ 1 de anúncio trouxe. */
+function ProfitCard({ pf, go }) {
+  const good = pf.roi == null || pf.roi >= 1;
+  return (
+    <div className="card profit" style={{ marginTop: 14 }}>
+      <div className="card-title">
+        <h2>Lucro do período</h2>
+        <button className="link-btn" onClick={() => go('cofre')}>Ver no Cofre</button>
+      </div>
+      <div className="profit-rows">
+        <div><span>💰 Entrou</span><b className="in"><CountUp value={pf.entrou} /></b></div>
+        <div><span>📣 Tráfego pago</span><b className="out">−<CountUp value={pf.trafego} /></b></div>
+        <div><span>🧰 Ferramentas</span><b className="out">−<CountUp value={pf.ferramentas} /></b></div>
+        <div className="total"><span>= Lucro</span><b className={pf.lucro >= 0 ? 'in' : 'out'}><CountUp value={pf.lucro} /></b></div>
+      </div>
+      {pf.roi != null && (
+        <p className={`roi ${good ? 'up' : 'down'}`}>
+          {good ? '🚀' : '⚠️'} Cada <b>R$ 1</b> no Facebook trouxe <b>{money(Math.round(pf.roi * 100))}</b> de entrada
+          {good ? '' : ' — o anúncio ainda não está se pagando'}
+        </p>
+      )}
     </div>
   );
 }

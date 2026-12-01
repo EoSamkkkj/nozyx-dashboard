@@ -31,7 +31,7 @@ export default function Settings({ data, commit, notify, storage, readOnly }) {
     if (Number.isNaN(goal) || goal < 0 || Number.isNaN(daily) || daily < 0) return setError('Meta inválida. Use, por exemplo, 3000 ou 3.000,00.');
     setError('');
     await commit((d) => {
-      d.settings = { name: f.name.trim() || 'Nozyx', accent: f.accent, monthlyGoal: goal, dailyGoal: daily };
+      d.settings = { ...d.settings, name: f.name.trim() || 'Nozyx', accent: f.accent, monthlyGoal: goal, dailyGoal: daily };
     }, 'Configurações salvas.');
   }
 

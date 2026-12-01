@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { CATEGORIES, GROUP_INFO, PERIODS, brDate, caixinhaKind, cashSummary, money, parseMoney, parseStatement, periodRange, todaySP, uid } from '@/lib/model';
+import { CATEGORIES, GROUP_INFO, LIMIT_KEYS, PERIODS, brDate, caixinhaKind, caixinhas, cashSummary, limitsUsage, money, moneyInput, monthRange, parseMoney, parseStatement, periodRange, prevMonth, todaySP, uid, unmatchedIncomes } from '@/lib/model';
 import { CountUp } from './Intro';
 import { Field, Icon, Modal, MoneyInput } from './ui';
 import StatementImport from './StatementImport';
@@ -17,7 +17,7 @@ const GROUP_TEXT = {
 };
 
 /** Cofre: o que entrou, para onde foi (caixinha, tráfego, ferramentas, dia a dia) e o que sobrou. */
-export default function Cofre({ data, commit, readOnly }) {
+export default function Cofre({ data, commit, readOnly, newSale }) {
   const [period, setPeriod] = useState('mes');
   const [view, setView] = useState('resumo');
   const [form, setForm] = useState(false);
@@ -27,6 +27,19 @@ export default function Cofre({ data, commit, readOnly }) {
   const [a, b] = periodRange(period, data, today);
   const c = useMemo(() => cashSummary(data, a, b), [data, a, b]);
   const bal = (data.balances || []).find((x) => x.month <= b.slice(0, 7));
+  const [limits, setLimits] = useState(false);
+  const [goalFor, setGoalFor] = useState(null);
+  // comparação e limites só fazem sentido olhando um mês inteiro
+  const monthView = period === 'mes' || period === 'mesant' ? b.slice(0, 7) : null;
+  const usage = useMemo(() => (monthView ? limitsUsage(data, monthView) : null), [data, monthView]);
+  const cmp = useMemo(() => {
+    if (!monthView) return null;
+    const [pa, pb] = monthRange(prevMonth(monthView));
+    const p = cashSummary(data, pa, pb);
+    return p.entrou || p.gastos || p.guardou ? p : null;
+  }, [data, monthView]);
+  const pix = useMemo(() => (readOnly ? [] : unmatchedIncomes(data, a, b)), [data, a, b, readOnly]);
+  const boxes = useMemo(() => caixinhas(data), [data]);
 
   const remove = (x) => {
     if (!confirm(`Apagar ${money(x.amount)} (${x.category}) do dia ${brDate(x.date)}?`)) return;
@@ -87,6 +100,12 @@ export default function Cofre({ data, commit, readOnly }) {
                   <span className="g-name">{g.name}</span>
                   <b className="g-val"><CountUp value={value} /></b>
                   <span className="faint">{k === 'caixinha' ? (bal?.invested != null ? `tem ${money(bal.invested)} guardado` : 'guardado no período') : `${pct(value)}% do que entrou · ${g.list.length} lanç.`}</span>
+                  {usage?.[k]?.limit > 0 && (
+                    <span className={`lim${usage[k].pct >= 100 ? ' over' : usage[k].pct >= 80 ? ' warn' : ''}`}>
+                      <i style={{ width: `${Math.min(100, usage[k].pct)}%` }} />
+                      <em>{usage[k].pct}% do limite de {money(usage[k].limit)}</em>
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -120,14 +139,43 @@ export default function Cofre({ data, commit, readOnly }) {
               </ul>
             </div>
           )}
+          {!readOnly && (
+            <button className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setLimits(true)}>🎚️ Limites de gasto do mês</button>
+          )}
+          {cmp && <Compare c={c} p={cmp} month={monthView} />}
+          {pix.length > 0 && (
+            <div className="card" style={{ marginTop: 14 }}>
+              <div className="card-title">
+                <div>
+                  <h2>Pix sem venda no app</h2>
+                  <p className="faint" style={{ marginTop: 2, fontSize: 13 }}>Entraram no banco, mas não têm venda cadastrada. Cadastre para não perder o histórico do cliente.</p>
+                </div>
+                <span className="chip warn">{pix.length}</span>
+              </div>
+              <ul className="rank scroll">
+                {pix.map((x) => (
+                  <li key={x.id}>
+                    <span className="cat-ic">💸</span>
+                    <div className="grow"><b>{x.who}</b><span className="faint">{brDate(x.date)} · {money(x.amount)}</span></div>
+                    <button className="btn sm" onClick={() => newSale({ pix: { name: x.who, date: x.date, amount: x.amount } })}>Cadastrar</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {bal?.note && <div className="card" style={{ marginTop: 14 }}><div className="card-title"><h2>Observação do mês</h2></div><p className="muted" style={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{bal.note}</p></div>}
         </>
       ) : (
-        <GroupView g={c.groups[view]} k={view} c={c} bal={bal} pct={pct} readOnly={readOnly} remove={remove} move={move} />
+        <>
+          {view === 'caixinha' && <Boxes boxes={boxes} readOnly={readOnly} onEdit={setGoalFor} />}
+          <GroupView g={c.groups[view]} k={view} c={c} bal={bal} pct={pct} readOnly={readOnly} remove={remove} move={move} />
+        </>
       )}
 
       <p className="faint foot-note">“Entrou”: nos meses com extrato do banco, vale o extrato; nos outros, os pagamentos das vendas. “Sobrou” = entrou − saiu − o que foi para a caixinha.</p>
 
+      {limits && <LimitsForm data={data} commit={commit} onClose={() => setLimits(false)} />}
+      {goalFor && <GoalForm data={data} box={goalFor} commit={commit} onClose={() => setGoalFor(null)} />}
       {form && <ExpenseForm commit={commit} onClose={() => setForm(false)} preset={view !== 'resumo' ? c.groups[view].name : 'Tráfego pago'} />}
       {pdf && <StatementImport data={data} commit={commit} onClose={() => setPdf(false)} onSaved={(m) => setPeriod(m === today.slice(0, 7) ? 'mes' : 'mesant')} />}
       {paste && <PasteForm data={data} commit={commit} onClose={() => setPaste(false)} />}
@@ -297,6 +345,120 @@ function PasteForm({ data, commit, onClose }) {
           {chosen.length ? `Lançar ${chosen.length} saída${chosen.length === 1 ? '' : 's'} · ${money(total)}` : 'Cole o extrato acima'}
         </button>
       </div>
+    </Modal>
+  );
+}
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const mName = (ym) => MESES[Number(ym.slice(5)) - 1];
+
+/** Mês atual × mês anterior, grupo a grupo. */
+function Compare({ c, p, month }) {
+  const rows = [
+    ['💰 Entrou', c.entrou, p.entrou, true],
+    ['📣 Tráfego', c.groups.trafego.total, p.groups.trafego.total, false],
+    ['🧰 Ferramentas', c.groups.ferramentas.total, p.groups.ferramentas.total, false],
+    ['🏠 Dia a dia', c.groups.diadia.total, p.groups.diadia.total, false],
+    ['🐷 Caixinha', c.guardou, p.guardou, true],
+  ];
+  return (
+    <div className="card" style={{ marginTop: 14 }}>
+      <div className="card-title"><h2>{mName(month)} × {mName(prevMonth(month))}</h2></div>
+      <div className="cmp">
+        {rows.map(([label, now, before, upGood]) => {
+          const diff = before ? Math.round(((now - before) / Math.abs(before)) * 100) : null;
+          const good = diff == null ? null : upGood ? diff >= 0 : diff <= 0;
+          return (
+            <div key={label}>
+              <span>{label}</span>
+              <b>{money(now)}</b>
+              <em className={good == null ? '' : good ? 'good' : 'bad'}>{diff == null ? 'novo' : `${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)}%`}</em>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Caixinhas com meta e barra de progresso. */
+function Boxes({ boxes, readOnly, onEdit }) {
+  if (!boxes.length) return null;
+  return (
+    <div className="card" style={{ marginBottom: 14 }}>
+      <div className="card-title"><h2>🐷 Suas caixinhas</h2></div>
+      <div className="boxes">
+        {boxes.map((x) => (
+          <div key={x.name} className={`box${x.done ? ' done' : ''}`}>
+            <div className="spread">
+              <b>{x.name}</b>
+              {!readOnly && <button className="link-btn" onClick={() => onEdit(x)}>{x.goal ? 'Editar meta' : 'Definir meta'}</button>}
+            </div>
+            <div className="spread" style={{ marginTop: 2 }}>
+              <span className="faint">{x.goal ? `${money(x.total)} de ${money(x.goal)}` : `${money(x.total)} guardado`}</span>
+              {x.goal > 0 && <span className="faint">{x.done ? '🎯 completa!' : `${x.pct}%`}</span>}
+            </div>
+            {x.goal > 0 && <div className="box-bar"><i style={{ width: `${x.pct}%` }} /></div>}
+          </div>
+        ))}
+      </div>
+      <p className="faint" style={{ fontSize: 12, marginTop: 10 }}>O valor vem das movimentações lançadas (guardou − tirou). Se a caixinha já tinha dinheiro antes, informe em “Já tinha”.</p>
+    </div>
+  );
+}
+
+function GoalForm({ data, box, commit, onClose }) {
+  const [goal, setGoal] = useState(box.goal ? moneyInput(box.goal) : '');
+  const [start, setStart] = useState(box.start ? moneyInput(box.start) : '');
+  const [error, setError] = useState('');
+  async function save(e) {
+    e.preventDefault();
+    const g = goal.trim() ? parseMoney(goal) : 0;
+    const s = start.trim() ? parseMoney(start) : 0;
+    if (Number.isNaN(g) || Number.isNaN(s) || g < 0 || s < 0) return setError('Confira os valores (ex.: 2.500,00).');
+    const ok = await commit((d) => {
+      const list = (d.savings || []).filter((x) => x.name.toLowerCase() !== box.name.toLowerCase());
+      d.savings = [...list, { id: uid(), name: box.name, goal: g, start: s }];
+    }, `Meta da caixinha ${box.name} salva.`);
+    if (ok) onClose();
+  }
+  return (
+    <Modal title={`Caixinha ${box.name}`} sub="Meta e quanto já tinha antes de começar a lançar" onClose={onClose}>
+      <form className="stack" onSubmit={save}>
+        <Field label="Meta" hint="Quando chegar nesse valor, chega um aviso de caixinha completa."><MoneyInput value={goal} onChange={(e) => setGoal(e.target.value)} autoFocus /></Field>
+        <Field label="Já tinha" hint="Valor que já estava na caixinha antes dos lançamentos do app."><MoneyInput value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+        {error && <p className="alert">{error}</p>}
+        <button className="btn primary">Salvar meta</button>
+      </form>
+    </Modal>
+  );
+}
+
+function LimitsForm({ data, commit, onClose }) {
+  const cur = data.settings.limits || {};
+  const [f, setF] = useState(Object.fromEntries(LIMIT_KEYS.map((k) => [k, cur[k] ? moneyInput(cur[k]) : ''])));
+  const [error, setError] = useState('');
+  const label = { trafego: '📣 Tráfego pago', ferramentas: '🧰 Ferramentas', diadia: '🏠 Dia a dia' };
+  async function save(e) {
+    e.preventDefault();
+    const out = {};
+    for (const k of LIMIT_KEYS) {
+      const v = f[k].trim() ? parseMoney(f[k]) : 0;
+      if (Number.isNaN(v) || v < 0) return setError('Confira os valores (ex.: 500 ou 1.200,00).');
+      out[k] = v;
+    }
+    const ok = await commit((d) => { d.settings = { ...d.settings, limits: out }; }, 'Limites salvos.');
+    if (ok) onClose();
+  }
+  return (
+    <Modal title="Limites de gasto do mês" sub="Aviso no celular ao chegar em 80% e ao passar do limite" onClose={onClose}>
+      <form className="stack" onSubmit={save}>
+        {LIMIT_KEYS.map((k) => (
+          <Field key={k} label={label[k]} hint="Vazio = sem limite."><MoneyInput value={f[k]} onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} /></Field>
+        ))}
+        {error && <p className="alert">{error}</p>}
+        <button className="btn primary">Salvar limites</button>
+      </form>
     </Modal>
   );
 }
