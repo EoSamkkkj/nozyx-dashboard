@@ -5,6 +5,7 @@ import { money, moneyInput, normalize, parseMoney, paymentsCsv, salesCsv, todayS
 import { Field, Icon } from './ui';
 import AppSetup from './AppSetup';
 import Security from './Security';
+import { setSound, soundOn, success as chime } from './sfx';
 
 function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -59,6 +60,7 @@ export default function Settings({ data, commit, notify, storage, readOnly }) {
           <p className="muted" style={{ fontSize: 14 }}>Você acompanha as vendas e recebe os avisos, mas não pode cadastrar nem mudar nada. Os números se atualizam sozinhos (ou puxe a tela para baixo).</p>
         </div>
         <AppSetup notify={notify} />
+        <SoundCard />
         <Security notify={notify} />
       </div>
     );
@@ -67,6 +69,7 @@ export default function Settings({ data, commit, notify, storage, readOnly }) {
   return (
     <div className="stack" style={{ gap: 14, maxWidth: 760 }}>
       <AppSetup notify={notify} />
+      <SoundCard />
       <Security notify={notify} />
       <ViewerAccess notify={notify} />
       <form className="card stack" onSubmit={save}>
@@ -170,5 +173,26 @@ function ViewerAccess({ notify }) {
         {info?.active && <button type="button" className="btn ghost" onClick={remove}>Remover acesso</button>}
       </div>
     </form>
+  );
+}
+
+/** Liga/desliga os sons de toque do app (fica salvo neste aparelho). */
+function SoundCard() {
+  const [on, setOn] = useState(true);
+  useEffect(() => { setOn(soundOn()); }, []);
+  const toggle = () => {
+    const next = !on;
+    setSound(next);
+    setOn(next);
+    if (next) chime();
+  };
+  return (
+    <div className="card spread">
+      <div>
+        <h2>Sons do app</h2>
+        <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>Cliquezinho ao tocar nos botões e um “plim” quando algo é salvo.</p>
+      </div>
+      <button type="button" className={`switch${on ? ' on' : ''}`} role="switch" aria-checked={on} aria-label="Sons do app" onClick={toggle}><i /></button>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { pop, tick } from './sfx';
 
 const TAP = 'button, .btn, a.btn, [role="tab"], .click, .item[style*="pointer"], .item.click, .chip-btn, .rank a';
 
@@ -8,6 +9,7 @@ const TAP = 'button, .btn, a.btn, [role="tab"], .click, .item[style*="pointer"],
 function tap(e) {
   const el = e.target.closest?.(TAP);
   if (!el || el.disabled) return;
+  if (el.matches('.fab, .btn.primary, .group-tile')) pop(); else tick();
   el.classList.remove('nz-tap');
   void el.offsetWidth; // reinicia a animação mesmo em toques seguidos
   el.classList.add('nz-tap');

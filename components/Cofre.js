@@ -33,6 +33,14 @@ export default function Cofre({ data, commit, readOnly }) {
     commit((d) => { d.expenses = d.expenses.filter((e) => e.id !== x.id); }, 'Lançamento apagado.');
   };
 
+  const move = (x, category) => {
+    if (category === x.category) return;
+    commit((d) => {
+      const e = d.expenses.find((y) => y.id === x.id);
+      if (e) { e.category = category; e.kind = category === 'Caixinha' ? 'deposito' : undefined; }
+    }, `Movido para ${GROUP_INFO[category].icon} ${category}.`);
+  };
+
   const pct = (v) => (c.entrou ? Math.round((v / c.entrou) * 100) : 0);
 
   return (
@@ -115,7 +123,7 @@ export default function Cofre({ data, commit, readOnly }) {
           {bal?.note && <div className="card" style={{ marginTop: 14 }}><div className="card-title"><h2>Observação do mês</h2></div><p className="muted" style={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{bal.note}</p></div>}
         </>
       ) : (
-        <GroupView g={c.groups[view]} k={view} c={c} bal={bal} pct={pct} readOnly={readOnly} remove={remove} />
+        <GroupView g={c.groups[view]} k={view} c={c} bal={bal} pct={pct} readOnly={readOnly} remove={remove} move={move} />
       )}
 
       <p className="faint foot-note">“Entrou”: nos meses com extrato do banco, vale o extrato; nos outros, os pagamentos das vendas. “Sobrou” = entrou − saiu − o que foi para a caixinha.</p>
@@ -127,7 +135,7 @@ export default function Cofre({ data, commit, readOnly }) {
   );
 }
 
-function GroupView({ g, k, c, bal, pct, readOnly, remove }) {
+function GroupView({ g, k, c, bal, pct, readOnly, remove, move }) {
   const caixinha = k === 'caixinha';
   return (
     <div className="card">
@@ -159,7 +167,15 @@ function GroupView({ g, k, c, bal, pct, readOnly, remove }) {
             return (
               <li key={x.id}>
                 <span className="cat-ic">{back ? '↩️' : g.icon}</span>
-                <div className="grow"><b>{x.note || (back ? 'Tirou da caixinha' : g.name)}</b><span className="faint">{brDate(x.date)}{caixinha ? (back ? ' · tirou' : ' · guardou') : ''}</span></div>
+                <div className="grow">
+                  <b>{x.note || (back ? 'Tirou da caixinha' : g.name)}</b>
+                  <span className="faint">{brDate(x.date)}{caixinha ? (back ? ' · tirou' : ' · guardou') : ''}</span>
+                  {!readOnly && !back && (
+                    <select className="move-sel" value={x.category} onChange={(e) => move(x, e.target.value)} aria-label="Mover para outro grupo">
+                      {CATEGORIES.map((cat) => <option key={cat} value={cat}>{cat === x.category ? `${GROUP_INFO[cat].icon} ${cat}` : `Mover para ${GROUP_INFO[cat].icon} ${cat}`}</option>)}
+                    </select>
+                  )}
+                </div>
                 <span className={`v ${back ? 'in' : caixinha ? 'inv' : 'out'}`}>{back ? '+' : caixinha ? '' : '−'}{money(x.amount)}</span>
                 {!readOnly && <button className="x-mini" aria-label="Apagar" onClick={() => remove(x)}>×</button>}
               </li>

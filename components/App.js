@@ -17,6 +17,7 @@ import LockScreen, { useLock } from './Lock';
 import PullRefresh from './PullRefresh';
 import { IntroContext } from './Intro';
 import Splash from './Splash';
+import { success } from './sfx';
 
 const TABS = [
   ['geral', 'Visão geral', 'Visão geral'],
@@ -133,7 +134,7 @@ export default function App({ initial, storage, role = 'admin' }) {
         return false;
       }
       apply(j.data);
-      if (msg) setToast(msg);
+      if (msg) { setToast(msg); success(); }
       return true;
     } catch {
       apply(prev);

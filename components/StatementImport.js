@@ -26,7 +26,8 @@ async function readPdf(file, password) {
       row.parts.push({ x, s: it.str });
     }
     rows.sort((a, b) => b.y - a.y);
-    for (const r of rows) lines.push(r.parts.sort((a, b) => a.x - b.x).map((q) => q.s).join(' '));
+    // guarda página e altura: o leitor usa isso para juntar descrições quebradas em várias linhas
+    for (const r of rows) lines.push({ page: p, y: r.y, text: r.parts.sort((a, b) => a.x - b.x).map((q) => q.s).join(' ') });
   }
   return lines;
 }
@@ -61,7 +62,7 @@ export default function StatementImport({ data, commit, onClose, onSaved }) {
       for (const r of res.rows) count[r.date.slice(0, 7)] = (count[r.date.slice(0, 7)] || 0) + 1;
       const main = Object.entries(count).sort((a, b) => b[1] - a[1])[0][0];
       setMonth(main);
-      setRows(res.rows.map((r, i) => ({ ...r, key: i, on: r.date.slice(0, 7) === main })));
+      setRows(res.rows.map((r, i) => ({ ...r, key: i, on: r.date.slice(0, 7) === main && !r.self })));
       if (res.saldoFinal?.value != null) setAccount(moneyInput(res.saldoFinal.value));
       setStep('review');
     } catch (e) {
@@ -165,7 +166,7 @@ export default function StatementImport({ data, commit, onClose, onSaved }) {
               <input type="checkbox" checked={r.on} onChange={(e) => upd(r.key, { on: e.target.checked })} aria-label={`Lançar ${r.desc}`} />
               <div className="grow">
                 <b>{r.desc}</b>
-                <span className="faint">{brDate(r.date)}{r.unsure ? ' · confira se é saída' : ''}</span>
+                <span className="faint">{brDate(r.date)}{r.self ? ' · Pix entre as suas contas (não conta)' : r.unsure ? ' · confira se é saída' : ''}</span>
                 <div className="row" style={{ gap: 6 }}>
                   {r.type === 'out' && (
                     <select value={r.category} onChange={(e) => upd(r.key, e.target.value === 'Caixinha' ? { type: 'cx', kind: 'deposito', category: 'Caixinha' } : { category: e.target.value })}>
