@@ -5,8 +5,9 @@ import { CATEGORIES, PERIODS, brDate, cashSummary, money, parseMoney, parseState
 import { PlanBars } from './Charts';
 import { CountUp } from './Intro';
 import { Field, Icon, Modal, MoneyInput } from './ui';
+import StatementImport from './StatementImport';
 
-const CAT_ICON = { 'Tráfego pago': '📣', Ferramentas: '🧰', Equipamento: '🎧', Freelancer: '🤝', Impostos: '🧾', 'Alimentação': '🛒', Transporte: '⛽', Pet: '🐾', Comprinhas: '🛍️', Retirada: '👛', Reserva: '🐷', Outros: '📦' };
+const CAT_ICON = { 'Tráfego pago': '📣', Ferramentas: '🧰', Equipamento: '🎧', Freelancer: '🤝', Impostos: '🧾', 'Alimentação': '🛒', Transporte: '⛽', Pet: '🐾', Comprinhas: '🛍️', Investimento: '📈', Retirada: '👛', Reserva: '🐷', Outros: '📦' };
 const OPTS = PERIODS.filter(([k]) => k !== 'custom');
 
 /** Cofre: o que entrou, o que saiu (tráfego, ferramentas, retiradas) e o que sobrou. */
@@ -14,10 +15,12 @@ export default function Cofre({ data, commit, readOnly }) {
   const [period, setPeriod] = useState('mes');
   const [form, setForm] = useState(false);
   const [paste, setPaste] = useState(false);
+  const [pdf, setPdf] = useState(false);
   const today = todaySP();
   const [a, b] = periodRange(period, data, today);
   const c = useMemo(() => cashSummary(data, a, b), [data, a, b]);
-  const pct = c.entrou ? Math.round((c.saiu / c.entrou) * 100) : 0;
+  const pct = c.entrou ? Math.round((c.gastou / c.entrou) * 100) : 0;
+  const bal = (data.balances || []).find((x) => x.month <= b.slice(0, 7));
 
   const remove = (x) => {
     if (!confirm(`Apagar a saída de ${money(x.amount)} (${x.category}) do dia ${brDate(x.date)}?`)) return;
@@ -37,18 +40,34 @@ export default function Cofre({ data, commit, readOnly }) {
         <p className="cofre-sub">{a === b ? brDate(a) : `${brDate(a)} a ${brDate(b)}`}</p>
         <div className="cofre-stats">
           <div><span>⬇ Entrou</span><b className="in"><CountUp value={c.entrou} /></b></div>
-          <div><span>⬆ Saiu</span><b className="out"><CountUp value={c.saiu} /></b></div>
-          <div><span>Gasto</span><b>{pct}%</b></div>
+          <div><span>⬆ Gastou</span><b className="out"><CountUp value={c.gastou} /></b></div>
+          <div><span>📈 Investiu</span><b className="inv"><CountUp value={c.investiu} /></b></div>
         </div>
         {c.entrou > 0 && (
-          <div className="cofre-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, pct)}%` }} /></div>
+          <>
+            <div className="cofre-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, pct)}%` }} /></div>
+            <p className="cofre-sub" style={{ marginTop: 6 }}>{pct}% do que entrou foi gasto{c.fromStatement ? ' · entradas pelo extrato do banco' : ''}</p>
+          </>
         )}
       </section>
 
       {!readOnly && (
         <div className="cofre-actions">
-          <button className="btn primary" onClick={() => setForm(true)}><Icon name="plus" size={16} /> Registrar saída</button>
-          <button className="btn" onClick={() => setPaste(true)}><Icon name="subir" size={16} /> Colar extrato</button>
+          <button className="btn primary wide" onClick={() => setPdf(true)}><Icon name="subir" size={16} /> Subir extrato do banco (PDF)</button>
+          <button className="btn" onClick={() => setForm(true)}><Icon name="plus" size={16} /> Registrar saída</button>
+          <button className="btn" onClick={() => setPaste(true)}><Icon name="ticket" size={16} /> Colar lista</button>
+        </div>
+      )}
+
+      {bal && (bal.account != null || bal.invested != null || bal.note) && (
+        <div className="card patrimonio">
+          <div className="card-title"><h2>Patrimônio</h2><span className="faint">fim de {bal.month.slice(5)}/{bal.month.slice(0, 4)}</span></div>
+          <div className="stmt-sum">
+            <div><span>Na conta</span><b>{bal.account != null ? money(bal.account) : '—'}</b></div>
+            <div><span>Investido</span><b className="inv">{bal.invested != null ? money(bal.invested) : '—'}</b></div>
+            <div><span>Total</span><b className="in">{money((bal.account || 0) + (bal.invested || 0))}</b></div>
+          </div>
+          {bal.note && <p className="muted" style={{ fontSize: 13.5, marginTop: 10, whiteSpace: 'pre-wrap' }}>{bal.note}</p>}
         </div>
       )}
 
@@ -60,7 +79,7 @@ export default function Cofre({ data, commit, readOnly }) {
         <div className="card">
           <div className="card-title"><h2>Saídas</h2><span className="faint">{c.list.length}</span></div>
           {c.list.length ? (
-            <ul className="rank">
+            <ul className="rank scroll">
               {c.list.map((x) => (
                 <li key={x.id}>
                   <span className="cat-ic">{CAT_ICON[x.category] || '📦'}</span>
@@ -75,9 +94,24 @@ export default function Cofre({ data, commit, readOnly }) {
           )}
         </div>
       </div>
-      <p className="faint foot-note">“Entrou” conta os pagamentos recebidos no período (não as vendas a receber). “Sobrou” = entrou − saiu.</p>
+      {c.incomes.length > 0 && (
+        <div className="card" style={{ marginTop: 14 }}>
+          <div className="card-title"><h2>Entradas do extrato</h2><span className="faint">{c.incomes.length} · {money(c.incomes.reduce((t, x) => t + x.amount, 0))}</span></div>
+          <ul className="rank scroll">
+            {c.incomes.map((x) => (
+              <li key={x.id}>
+                <span className="cat-ic">💰</span>
+                <div className="grow"><b>{x.note || 'Entrada'}</b><span className="faint">{brDate(x.date)}</span></div>
+                <span className="v in">+{money(x.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="faint foot-note">“Entrou”: nos meses com extrato do banco, vale o extrato; nos outros, os pagamentos registrados nas vendas. “Sobrou” = entrou − gastou − investiu.</p>
 
       {form && <ExpenseForm commit={commit} onClose={() => setForm(false)} />}
+      {pdf && <StatementImport data={data} commit={commit} onClose={() => setPdf(false)} onSaved={(m) => setPeriod(m === today.slice(0, 7) ? 'mes' : 'mesant')} />}
       {paste && <PasteForm data={data} commit={commit} onClose={() => setPaste(false)} />}
     </>
   );

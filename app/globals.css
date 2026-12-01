@@ -541,3 +541,19 @@ input.secret:not(:placeholder-shown) { letter-spacing: .12em; }
 @keyframes spLetter { 0% { transform: translateY(14px) scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes spOut { 0% { transform: none; opacity: 1; } 30% { transform: scale(.9); opacity: 1; } 100% { transform: scale(7); opacity: 0; } }
 @keyframes spBg { to { opacity: 0; visibility: hidden; } }
+.cofre-actions .wide { grid-column: 1 / -1; }
+.cofre-stats b.inv, .stmt-sum b.inv { color: #c9b6ff; }
+.rank.scroll { max-height: 420px; overflow-y: auto; }
+.stmt-sum { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 14px; background: var(--panel); border: 1px solid var(--line-2); }
+.stmt-sum div { padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stmt-sum div + div { border-left: 1px solid var(--line-2); }
+.stmt-sum span { font-size: 11.5px; color: var(--muted); }
+.stmt-sum b { font-size: 15px; white-space: nowrap; }
+.stmt-sum b.in, .v.in { color: var(--ok); }
+.stmt-sum b.out { color: #ff8f9f; }
+.stmt-sum small { font-size: 11px; color: var(--faint); }
+.pdf-drop { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 30px 16px; border-radius: 18px; border: 2px dashed var(--line-2); text-align: center; cursor: pointer; }
+.pdf-ic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: rgba(74,152,255,.14); color: var(--accent); }
+.check-line { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--muted); }
+.check-line input { width: 18px; height: 18px; flex: none; margin-top: 1px; accent-color: var(--accent); }
+.hide-values :is(.stmt-sum b) { filter: blur(8px); }

@@ -10,6 +10,7 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",
     "next": "^15.5.0",
+    "pdfjs-dist": "^4.10.38",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "web-push": "^4.0.0"
