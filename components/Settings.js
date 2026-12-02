@@ -16,7 +16,7 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function Settings({ data, commit, notify, storage, readOnly }) {
+export default function Settings({ data, commit, notify, storage, readOnly, go }) {
   const s = data.settings;
   const [f, setF] = useState({ name: s.name, accent: s.accent, goal: s.monthlyGoal ? moneyInput(s.monthlyGoal) : '', daily: s.dailyGoal ? moneyInput(s.dailyGoal) : '' });
   const [error, setError] = useState('');
@@ -68,6 +68,7 @@ export default function Settings({ data, commit, notify, storage, readOnly }) {
 
   return (
     <div className="stack" style={{ gap: 14, maxWidth: 760 }}>
+      <button className="btn block mobile-only" onClick={() => go('planos')}><Icon name="planos" size={16} /> Planos e preços</button>
       <AppSetup notify={notify} />
       <SoundCard />
       <Security notify={notify} />

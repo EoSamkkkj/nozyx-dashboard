@@ -17,6 +17,7 @@ export async function startNativePush({ onMessage, ask = true } = {}) {
     // O som do canal não muda depois de criado no Android, por isso o canal novo "vendas_som".
     Push.deleteChannel?.({ id: 'vendas' }).catch(() => {});
     Push.createChannel?.({ id: 'vendas_som', name: 'Vendas e pagamentos', description: 'Avisos de venda aprovada e pagamento recebido, com som de caixa', importance: 5, visibility: 1, vibration: true, lights: true, lightColor: '#4A98FF', sound: 'venda.mp3' }).catch(() => {});
+    Push.createChannel?.({ id: 'metas', name: 'Metas e lembretes', description: 'Lembretes da meta de abordagens', importance: 4, visibility: 1, vibration: true, lights: true, lightColor: '#A98BFF' }).catch(() => {});
     Push.addListener('registration', ({ value }) => {
       window.__nzPushToken = value;
       fetch('/api/push', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'subscribe-native', token: value, device: deviceName() }) }).catch(() => {});
@@ -72,6 +73,7 @@ export async function verifyBiometry() {
 const audios = {};
 export function playSaleSound(kind = 'venda') {
   try {
+    if (kind === 'none') return;
     const k = kind === 'recorde' ? 'recorde' : 'venda';
     audios[k] ||= new Audio(`/${k}.mp3`);
     audios[k].currentTime = 0;

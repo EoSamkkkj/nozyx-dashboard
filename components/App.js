@@ -7,6 +7,7 @@ import { Icon } from './ui';
 import Overview from './Overview';
 import Sales from './Sales';
 import Cofre from './Cofre';
+import Abordagens from './Abordagens';
 import Clients from './Clients';
 import Plans from './Plans';
 import Settings from './Settings';
@@ -22,13 +23,14 @@ import { success } from './sfx';
 const TABS = [
   ['geral', 'Visão geral', 'Visão geral'],
   ['vendas', 'Vendas', 'Vendas'],
+  ['meta', 'Abordagens', 'Metas'],
   ['cofre', 'Cofre', 'Cofre'],
   ['clientes', 'Clientes', 'Clientes'],
   ['planos', 'Planos e preços', 'Planos'],
   ['config', 'Configurações', 'Ajustes'],
 ];
 
-const VIEW_TABS = ['geral', 'vendas', 'cofre', 'config'];
+const VIEW_TABS = ['geral', 'vendas', 'meta', 'cofre', 'config'];
 
 export default function App({ initial, storage, role = 'admin' }) {
   const readOnly = role === 'viewer';
@@ -242,6 +244,7 @@ export default function App({ initial, storage, role = 'admin' }) {
           {tab === 'geral' && <Overview {...ctx} />}
           {tab === 'vendas' && <Sales {...ctx} />}
           {tab === 'cofre' && <Cofre {...ctx} />}
+          {tab === 'meta' && <Abordagens {...ctx} />}
           {tab === 'clientes' && <Clients {...ctx} />}
           {tab === 'planos' && <Plans {...ctx} />}
           {tab === 'config' && <Settings {...ctx} storage={storage} />}
@@ -249,8 +252,8 @@ export default function App({ initial, storage, role = 'admin' }) {
         </main>
       </div>
 
-      <nav className="tabbar" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
-        {tabs.map(([k, , short]) => (
+      <nav className="tabbar" style={{ gridTemplateColumns: `repeat(${tabs.filter(([k]) => k !== 'planos').length}, 1fr)` }}>
+        {tabs.filter(([k]) => k !== 'planos').map(([k, , short]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => go(k)}>
             <Icon name={k} size={20} />
             {short}
