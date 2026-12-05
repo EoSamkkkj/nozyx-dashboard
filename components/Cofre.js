@@ -40,6 +40,8 @@ export default function Cofre({ data, commit, readOnly, newSale }) {
   }, [data, monthView]);
   const pix = useMemo(() => (readOnly ? [] : unmatchedIncomes(data, a, b)), [data, a, b, readOnly]);
   const boxes = useMemo(() => caixinhas(data), [data]);
+  // o que o Sam tem guardado: o valor informado no fim do mês ou, sem ele, a soma das caixinhas
+  const boxTotal = bal?.invested != null ? bal.invested : boxes.reduce((s, x) => s + Math.max(0, x.total), 0);
 
   const remove = (x) => {
     if (!confirm(`Apagar ${money(x.amount)} (${x.category}) do dia ${brDate(x.date)}?`)) return;
@@ -64,12 +66,21 @@ export default function Cofre({ data, commit, readOnly, newSale }) {
             <button key={k} className={period === k ? 'on' : ''} onClick={() => setPeriod(k)}>{l}</button>
           ))}
         </div>
-        <p className="cofre-label">Sobrou no período</p>
-        <p className={`cofre-value${c.sobrou < 0 ? ' neg' : ''}`}><CountUp value={c.sobrou} /></p>
+        <p className="cofre-label">Sobrou depois dos gastos</p>
+        <p className={`cofre-value${c.entrou - c.gastos < 0 ? ' neg' : ''}`}><CountUp value={c.entrou - c.gastos} /></p>
         <p className="cofre-sub">{a === b ? brDate(a) : `${brDate(a)} a ${brDate(b)}`}{c.fromStatement ? ' · pelo extrato do banco' : ''}</p>
+        {(c.guardou !== 0 || boxTotal > 0) && (
+          <div className="cofre-box">
+            <span className="cofre-box-ic">🐷</span>
+            <div>
+              <b>{c.guardou >= 0 ? <>Guardou <CountUp value={c.guardou} /> na caixinha</> : <>Tirou <CountUp value={-c.guardou} /> da caixinha</>}</b>
+              {boxTotal > 0 && <span>Total guardado: {money(boxTotal)}</span>}
+            </div>
+          </div>
+        )}
         <div className="cofre-stats">
           <div><span>💰 Entrou</span><b className="in"><CountUp value={c.entrou} /></b></div>
-          <div><span>📤 Saiu</span><b className="out"><CountUp value={c.gastos} /></b></div>
+          <div><span>📤 Gastou</span><b className="out"><CountUp value={c.gastos} /></b></div>
           <div><span>🏦 Na conta</span><b>{bal?.account != null ? money(bal.account) : '—'}</b></div>
         </div>
       </section>
@@ -172,7 +183,7 @@ export default function Cofre({ data, commit, readOnly, newSale }) {
         </>
       )}
 
-      <p className="faint foot-note">“Entrou”: nos meses com extrato do banco, vale o extrato; nos outros, os pagamentos das vendas. “Sobrou” = entrou − saiu − o que foi para a caixinha.</p>
+      <p className="faint foot-note">“Entrou”: nos meses com extrato do banco, vale o extrato; nos outros, os pagamentos das vendas. “Sobrou depois dos gastos” = entrou − gastos. O que vai para a caixinha não é gasto: é o seu dinheiro guardado.</p>
 
       {limits && <LimitsForm data={data} commit={commit} onClose={() => setLimits(false)} />}
       {goalFor && <GoalForm data={data} box={goalFor} commit={commit} onClose={() => setGoalFor(null)} />}

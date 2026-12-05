@@ -663,3 +663,9 @@ input.secret:not(:placeholder-shown) { letter-spacing: .12em; }
 @media (max-width: 760px) { .meta-hero { padding: 18px 16px; } .meta-ring { width: 112px; height: 112px; } .meta-ring > div { width: 92px; height: 92px; } .meta-ring b { font-size: 32px; } .meta-plus { width: 68px; height: 68px; font-size: 22px; } }
 .meta-chart-head .seg { flex-wrap: nowrap; }
 .meta-chart-head { flex-wrap: wrap; gap: 8px; }
+.cofre-box { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: rgba(169,139,255,.16); border: 1px solid rgba(201,182,255,.28); }
+.cofre-box-ic { font-size: 24px; }
+.cofre-box div { display: flex; flex-direction: column; gap: 2px; }
+.cofre-box b { font-size: 15px; color: #e6ddff; }
+.cofre-box span { font-size: 12.5px; color: rgba(221,238,255,.75); }
+.hide-values .cofre-box b, .hide-values .cofre-box span { filter: blur(7px); }
