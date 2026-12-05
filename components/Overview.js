@@ -59,8 +59,8 @@ export default function Overview({ data, newSale, go, openSale, hidden, toggleHi
       )}
 
       <div className="kpis">
-        <Kpi icon="trend" tone="accent" label="Total vendido" value={<CountUp value={s.sold} delay={250} />} note="pela data da venda" />
-        <Kpi icon="check" tone="ok" label="Total recebido" value={<CountUp value={s.received} delay={300} />} note="pela data de cada recebimento" />
+        <Kpi icon="check" tone="ok" label="Entrou (recebido)" value={<CountUp value={s.received} delay={250} />} note="o que caiu na conta no período" />
+        <Kpi icon="trend" tone="accent" label="Fechado em vendas" value={<CountUp value={s.sold} delay={300} />} note="valor dos pacotes fechados" />
         <Kpi icon="relogio" tone="warn" label="Pendente do período" value={<CountUp value={s.pending} delay={350} />} note="quanto falta receber delas" />
         <Kpi icon="vendas" tone="accent" label="Vendas" value={<CountUp value={s.count} format={String} delay={400} />} />
         <Kpi icon="play" tone="violet" label="Vídeos vendidos" value={<CountUp value={s.videos} format={String} delay={450} />} />
@@ -74,9 +74,9 @@ export default function Overview({ data, newSale, go, openSale, hidden, toggleHi
 
       <div className="card" style={{ marginTop: 14 }}>
         <div className="card-title">
-          <h2>Vendido × recebido {chart.unit !== 'dia' && <span className="faint">(por {chart.unit})</span>}</h2>
+          <h2>Fechado × recebido {chart.unit !== 'dia' && <span className="faint">(por {chart.unit})</span>}</h2>
           <div className="legend">
-            <span><i style={{ background: 'var(--accent)' }} />Vendido</span>
+            <span><i style={{ background: 'var(--accent)' }} />Fechado</span>
             <span><i style={{ background: 'var(--ok)' }} />Recebido</span>
           </div>
         </div>
@@ -101,7 +101,7 @@ export default function Overview({ data, newSale, go, openSale, hidden, toggleHi
       )}
 
       <Ranking rank={rank} readOnly={readOnly} />
-      <p className="faint foot-note">Valores vendidos e recebidos. Custos não entram nesta versão, então nada aqui é lucro.</p>
+      <p className="faint foot-note">O número principal é o que entrou na conta (pagamentos recebidos). “Fechado” é o valor dos pacotes, mesmo que o cliente ainda não tenha pago tudo.</p>
     </>
   );
 }
@@ -114,7 +114,7 @@ function MonthCard({ race, fc }) {
     <div className="card" style={{ marginTop: 14 }}>
       <div className="card-title">
         <div>
-          <h2>Vendas do mês</h2>
+          <h2>Entradas do mês</h2>
           <p className="faint" style={{ marginTop: 2 }}>
             Acumulado de {race.label}: <b style={{ color: 'var(--text)' }}>{money(now)}</b>
             {before > 0 && (
@@ -141,12 +141,12 @@ function greeting() {
   return h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
-const LABEL = { hoje: 'Vendido hoje', ontem: 'Vendido ontem', mesant: 'Vendido no mês passado', mes: '', 7: 'Vendido nos últimos 7 dias', 30: 'Vendido nos últimos 30 dias', 60: 'Vendido nos últimos 60 dias', tudo: 'Vendido em todo o período' };
+const LABEL = { hoje: 'Entrou hoje', ontem: 'Entrou ontem', mesant: 'Entrou no mês passado', mes: '', 7: 'Entrou nos últimos 7 dias', 30: 'Entrou nos últimos 30 dias', 60: 'Entrou nos últimos 60 dias', tudo: 'Entrou em todo o período' };
 
 function Hero({ readOnly, st, rec, fc, hidden, toggleHide, data, period, setPeriod, custom, setCustom, a, b, s, race, goal, go }) {
   const date = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }).format(new Date());
   const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'America/Sao_Paulo' }).format(new Date());
-  const label = period === 'mes' ? `Vendido em ${monthName}` : period === 'custom' ? (a === b ? `Vendido em ${brDate(a)}` : `Vendido de ${brDate(a)} a ${brDate(b)}`) : LABEL[period];
+  const label = period === 'mes' ? `Entrou em ${monthName}` : period === 'custom' ? (a === b ? `Entrou em ${brDate(a)}` : `Entrou de ${brDate(a)} a ${brDate(b)}`) : LABEL[period];
 
   // comparação com o período anterior do mesmo tamanho
   let before = 0, vs = '';
@@ -155,14 +155,15 @@ function Hero({ readOnly, st, rec, fc, hidden, toggleHide, data, period, setPeri
     vs = `vs. mesmo dia de ${race.prevLabel}`;
   } else if (period !== 'tudo') {
     const span = diffDays(a, b) + 1;
-    before = summary(data, addDays(a, -span), addDays(a, -1)).sold;
+    before = summary(data, addDays(a, -span), addDays(a, -1)).received;
     vs = period === 'hoje' ? 'vs. ontem' : period === 'ontem' ? 'vs. anteontem' : span === 1 ? 'vs. dia anterior' : `vs. ${span} dias anteriores`;
   }
-  const diff = s.sold - before;
+  // o número grande é o que entrou de verdade; o valor fechado aparece embaixo
+  const diff = s.received - before;
   const pct = before ? Math.round((diff / before) * 100) : null;
   const spark = useMemo(() => {
     const [x, y] = period === 'hoje' || period === 'ontem' ? [addDays(b, -6), b] : [a, b];
-    return series(data, x, y).buckets.map((k) => k.sold);
+    return series(data, x, y).buckets.map((k) => k.received);
   }, [data, a, b, period]);
 
   return (
@@ -203,7 +204,7 @@ function Hero({ readOnly, st, rec, fc, hidden, toggleHide, data, period, setPeri
             {period === 'hoje' && rec.bestDay > 0 && rec.todaySold > rec.bestDay && <span className="record">🏆 Recorde do dia</span>}
             {period === 'mes' && rec.bestMonth > 0 && rec.monthSold > rec.bestMonth && <span className="record">🏆 Melhor mês</span>}
           </p>
-          <p className="hero-value"><CountUp value={s.sold} delay={150} /></p>
+          <p className="hero-value"><CountUp value={s.received} delay={150} /></p>
           {before > 0 ? (
             <span className={`trend ${diff >= 0 ? 'up' : 'down'}`}>
               {diff >= 0 ? '▲' : '▼'} {pct !== null ? `${Math.abs(pct)}%` : money(Math.abs(diff))}
@@ -211,10 +212,10 @@ function Hero({ readOnly, st, rec, fc, hidden, toggleHide, data, period, setPeri
             </span>
           ) : (
             <span className="trend up">
-              {s.count ? `${s.count} venda${s.count === 1 ? '' : 's'}` : period === 'hoje' ? 'Nenhuma venda hoje ainda' : period === 'ontem' ? 'Nenhuma venda ontem' : 'Nenhuma venda no período'}
+              {s.received ? 'entrou na conta' : period === 'hoje' ? 'Nada recebido hoje ainda' : period === 'ontem' ? 'Nada recebido ontem' : 'Nada recebido no período'}
             </span>
           )}
-          {period === 'hoje' && data.settings.dailyGoal > 0 && <DayGoal sold={s.sold} goal={data.settings.dailyGoal} />}
+          {period === 'hoje' && data.settings.dailyGoal > 0 && <DayGoal sold={s.received} goal={data.settings.dailyGoal} />}
           {period === 'mes' && fc.value > 0 && fc.daysLeft > 0 && (
             <p className="hero-forecast">No ritmo atual, você fecha {fc.label} com <b>{money(fc.value)}</b></p>
           )}
@@ -224,7 +225,7 @@ function Hero({ readOnly, st, rec, fc, hidden, toggleHide, data, period, setPeri
       </div>
 
       <div className="hero-stats">
-        <div><span>Recebido</span><b><CountUp value={s.received} delay={350} /></b></div>
+        <div><span>Fechado</span><b><CountUp value={s.sold} delay={350} /></b></div>
         <div><span>A receber</span><b><CountUp value={s.openTotal} delay={400} /></b></div>
         <div><span>Vendas</span><b><CountUp value={s.count} format={String} delay={450} /></b></div>
       </div>
