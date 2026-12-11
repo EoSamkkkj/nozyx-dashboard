@@ -63,7 +63,7 @@ export default function Overview({ data, newSale, go, openSale, hidden, toggleHi
         <Kpi icon="trend" tone="accent" label="Fechado em vendas" value={<CountUp value={s.sold} delay={300} />} note="valor dos pacotes fechados" />
         <Kpi icon="relogio" tone="warn" label="Pendente do período" value={<CountUp value={s.pending} delay={350} />} note="quanto falta receber delas" />
         <Kpi icon="vendas" tone="accent" label="Vendas" value={<CountUp value={s.count} format={String} delay={400} />} />
-        <Kpi icon="play" tone="violet" label="Vídeos vendidos" value={<CountUp value={s.videos} format={String} delay={450} />} />
+        <Kpi icon="play" tone="violet" label="Vídeos e artes" value={<>🎬 <CountUp value={s.videos} format={String} delay={450} /> <span className="kpi-sep">·</span> 🎨 <CountUp value={s.artes} format={String} delay={480} /></>} note="vendidos no período" />
         <Kpi icon="ticket" tone="ok" label="Ticket médio" value={<CountUp value={s.ticket} delay={500} />} note="por venda" />
       </div>
 

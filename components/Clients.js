@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { brDate, clientTotals, computeSale, money, uid } from '@/lib/model';
+import { brDate, clientTotals, computeSale, money, uid, itemWord } from '@/lib/model';
 import { Field, FinChip, Icon, Modal, StatusChip } from './ui';
 
 export default function Clients({ data, commit, newSale, openSale }) {
@@ -133,7 +133,7 @@ function ClientView({ data, client, commit, onClose, onEdit, newSale, openSale }
               <div key={s.id} className="item spread" style={{ cursor: 'pointer' }} onClick={() => { onClose(); openSale(s.id); }}>
                 <div>
                   <b>{s.description || s.planName}</b>
-                  <div className="cell-sub">{brDate(s.date)} · {s.planName} · {s.qty} vídeo{s.qty > 1 ? 's' : ''}</div>
+                  <div className="cell-sub">{brDate(s.date)} · {s.planName} · {itemWord(s.kind, s.qty)}</div>
                 </div>
                 <div className="row">
                   <FinChip fin={c.fin} /><StatusChip status={s.status} />

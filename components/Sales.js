@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { FIN, STATUS, brDate, computeSale, money } from '@/lib/model';
+import { FIN, STATUS, brDate, computeSale, money, KINDS, itemWord } from '@/lib/model';
 import { FinChip, Icon, StatusChip } from './ui';
 
 const norm = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -90,7 +90,7 @@ export default function Sales({ data, newSale, openSale, readOnly }) {
               {rows.map(({ s, c, client }) => (
                 <tr key={s.id} className="click" onClick={() => openSale(s.id)}>
                   <td style={{ whiteSpace: 'nowrap' }}>{brDate(s.date)}</td>
-                  <td><div className="strong">{client}</div><div className="cell-sub">{s.description || `${s.qty} vídeo${s.qty > 1 ? 's' : ''}`}</div></td>
+                  <td><div className="strong">{client}</div><div className="cell-sub">{s.description || `${KINDS[s.kind]?.icon || ''} ${itemWord(s.kind, s.qty)}`}</div></td>
                   <td>{s.planName}</td>
                   <td className="num strong" style={c.cancelled ? { textDecoration: 'line-through', color: 'var(--faint)' } : undefined}>{money(c.total)}</td>
                   <td className="num">{money(c.received)}</td>

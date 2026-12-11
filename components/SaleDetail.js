@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { METHODS, STATUS, brDate, computeSale, money, parseMoney, todaySP, uid, validatePayment } from '@/lib/model';
+import { METHODS, STATUS, brDate, computeSale, money, parseMoney, todaySP, uid, validatePayment, KINDS, itemWord } from '@/lib/model';
 import { Field, FinChip, Icon, Modal, MoneyInput, StatusChip } from './ui';
 import Receipt from './Receipt';
 import { whatsLink } from '@/lib/whats';
@@ -64,7 +64,7 @@ export default function SaleDetail({ data, sale, commit, onClose, editSale, noti
           <FinChip fin={c.fin} />
           <StatusChip status={sale.status} />
           <span className="chip">{sale.planName}</span>
-          <span className="chip">{sale.qty} vídeo{sale.qty > 1 ? 's' : ''}{sale.mode === 'package' ? ' · pacote' : ''}</span>
+          <span className="chip">{KINDS[sale.kind]?.icon} {itemWord(sale.kind, sale.qty)}{sale.mode === 'package' ? ' · pacote' : ''}</span>
         </div>
 
         {!readOnly && <div className="row">
@@ -86,7 +86,7 @@ export default function SaleDetail({ data, sale, commit, onClose, editSale, noti
         <div className="card flat" style={{ padding: 16 }}>
           <div className="faint" style={{ marginBottom: 6 }}>Como o valor foi calculado</div>
           <div style={{ fontSize: 14 }}>
-            {sale.mode === 'package' ? `Pacote de ${sale.qty} vídeos: ${money(sale.packageTotal)}` : `${sale.qty} × ${money(sale.unitPrice)} = ${money(c.base)}`}
+            {sale.mode === 'package' ? `Pacote de ${itemWord(sale.kind, sale.qty)}: ${money(sale.packageTotal)}` : `${sale.qty} × ${money(sale.unitPrice)} = ${money(c.base)}`}
             {sale.addition > 0 && <> · + {money(sale.addition)}{sale.additionReason && ` (${sale.additionReason})`}</>}
             {sale.discount > 0 && <> · − {money(sale.discount)}{sale.discountReason && ` (${sale.discountReason})`}</>}
             {' '}= <b>{money(c.total)}</b>

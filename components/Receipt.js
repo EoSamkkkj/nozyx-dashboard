@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { brDate, computeSale, money, todaySP } from '@/lib/model';
+import { brDate, computeSale, money, todaySP, itemWord } from '@/lib/model';
 import { Modal } from './ui';
 import { isNative } from './native';
 
@@ -67,7 +67,7 @@ async function draw(canvas, { sale, client, name }) {
   ctx.fillText(desc.length > 44 ? `${desc.slice(0, 43)}…` : desc, 90, y + 48);
   ctx.fillStyle = 'rgba(221,238,255,.7)';
   ctx.font = font(500, 28);
-  ctx.fillText(`${sale.qty} vídeo${sale.qty > 1 ? 's' : ''} · venda em ${brDate(sale.date)}`, 90, y + 92);
+  ctx.fillText(`${itemWord(sale.kind, sale.qty)} · venda em ${brDate(sale.date)}`, 90, y + 92);
 
   y += 150;
   round(ctx, 90, y, W - 180, 230, 32);

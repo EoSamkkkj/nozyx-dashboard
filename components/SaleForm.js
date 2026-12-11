@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { CUSTOM, METHODS, ORIGINS, STATUS, computeSale, money, moneyInput, parseMoney, todaySP, uid, validatePayment, validateSale } from '@/lib/model';
+import { CUSTOM, METHODS, ORIGINS, STATUS, computeSale, money, moneyInput, parseMoney, todaySP, uid, validatePayment, validateSale, KINDS } from '@/lib/model';
 import { Field, Modal, MoneyInput } from './ui';
 
 const NEW = '__novo';
@@ -19,6 +19,7 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
     date: s0.date || pix?.date || todaySP(),
     planId: editing ? s0.planId || '' : pix ? '' : data.plans[0]?.id || '',
     qty: String(s0.qty || 1),
+    kind: s0.kind || (!editing && !pix && data.plans[0]?.kind) || 'video',
     mode: s0.mode || 'unit',
     unitPrice: editing ? moneyInput(s0.unitPrice) : pix ? moneyInput(pix.amount) : moneyInput(data.plans[0]?.price ?? null),
     packageTotal: editing && s0.mode === 'package' ? moneyInput(s0.packageTotal) : '',
@@ -39,7 +40,7 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
   const pickPlan = (e) => {
     const planId = e.target.value;
     const plan = data.plans.find((p) => p.id === planId);
-    setF((x) => ({ ...x, planId, unitPrice: plan && plan.price != null ? moneyInput(plan.price) : x.unitPrice }));
+    setF((x) => ({ ...x, planId, kind: plan?.kind || x.kind, unitPrice: plan && plan.price != null ? moneyInput(plan.price) : x.unitPrice }));
   };
 
   const plan = data.plans.find((p) => p.id === f.planId);
@@ -54,6 +55,7 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
     planId: f.planId || null,
     planName,
     qty: Number(f.qty),
+    kind: f.kind,
     mode: f.mode,
     unitPrice: parseMoney(f.unitPrice),
     packageTotal: f.mode === 'package' ? parseMoney(f.packageTotal) : 0,
@@ -71,7 +73,7 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
 
   async function save(e) {
     e.preventDefault();
-    if (!Number.isInteger(draft.qty)) return setError('A quantidade de vídeos precisa ser um número inteiro.');
+    if (!Number.isInteger(draft.qty)) return setError('A quantidade precisa ser um número inteiro.');
     const err = validateSale(draft);
     if (err) return setError(err);
     if (computeSale(draft).total === 0 && !confirm('Esta venda está com valor R$ 0,00. Cadastrar mesmo assim?')) return;
@@ -100,7 +102,8 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
     }
   }
 
-  const unitLabel = f.mode === 'package' ? 'Total do pacote' : Number(f.qty) > 1 ? 'Preço por vídeo' : 'Valor do serviço';
+  const W = KINDS[f.kind] || KINDS.video;
+  const unitLabel = f.mode === 'package' ? 'Total do pacote' : Number(f.qty) > 1 ? `Preço por ${W.one}` : 'Valor do serviço';
 
   return (
     <Modal title={editing ? 'Editar venda' : 'Nova venda'} sub="Campos com * são obrigatórios." onClose={onClose}>
@@ -131,6 +134,17 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
           </Field>
         )}
 
+        <div className="field">
+          <span>O que foi vendido</span>
+          <div className="kind-pick">
+            {Object.entries(KINDS).map(([k, v]) => (
+              <button type="button" key={k} className={f.kind === k ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: k }))}>
+                <span>{v.icon}</span>{k === 'arte' ? 'Arte / design' : 'Vídeo'}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="grid2">
           <Field label="Plano">
             <select value={f.planId} onChange={pickPlan}>
@@ -140,7 +154,7 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
               <option value="">{CUSTOM}</option>
             </select>
           </Field>
-          <Field label="Quantidade de vídeos" required>
+          <Field label={`Quantidade de ${W.many}`} required>
             <input type="number" min="1" step="1" value={f.qty} onChange={set('qty')} />
           </Field>
         </div>
@@ -161,7 +175,7 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
 
         <div className="seg" role="tablist" style={{ alignSelf: 'flex-start' }}>
           <button type="button" className={f.mode === 'unit' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, mode: 'unit' }))}>
-            Preço por vídeo
+            Preço por {W.one}
           </button>
           <button type="button" className={f.mode === 'package' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, mode: 'package', packageTotal: x.packageTotal || '' }))}>
             Pacote com valor fechado
@@ -173,7 +187,7 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
             <MoneyInput value={f.unitPrice} onChange={set('unitPrice')} />
           </Field>
         ) : (
-          <Field label="Total do pacote" required hint={`Valor negociado para os ${f.qty || 0} vídeos juntos. Não é multiplicado pela quantidade.`}>
+          <Field label="Total do pacote" required hint={`Valor negociado para ${f.kind === 'arte' ? 'as' : 'os'} ${f.qty || 0} ${W.many} juntos. Não é multiplicado pela quantidade.`}>
             <MoneyInput value={f.packageTotal} onChange={set('packageTotal')} />
           </Field>
         )}
@@ -181,7 +195,7 @@ export default function SaleForm({ data, commit, preset, onClose, openSale }) {
         <details className="more" open={Boolean(s0.addition || s0.discount || s0.notes || (editing && s0.status !== 'iniciar'))}>
           <summary>Acréscimo, desconto, status e observações</summary>
           <div className="stack">
-            <p className="hint">Acréscimos e descontos valem sobre o total da venda, não por vídeo.</p>
+            <p className="hint">Acréscimos e descontos valem sobre o total da venda, não por item.</p>
             <div className="grid2">
               <Field label="Acréscimo (R$)"><MoneyInput value={f.addition} onChange={set('addition')} /></Field>
               <Field label="Motivo do acréscimo"><input value={f.additionReason} onChange={set('additionReason')} placeholder="Ex.: urgência" /></Field>

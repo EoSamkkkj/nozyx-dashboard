@@ -34,7 +34,7 @@ export default function Plans({ data, commit }) {
 }
 
 function PlanForm({ plan, commit, usedCount, onClose }) {
-  const [f, setF] = useState({ name: plan.name || '', description: plan.description || '', price: moneyInput(plan.price ?? null) });
+  const [f, setF] = useState({ name: plan.name || '', description: plan.description || '', price: moneyInput(plan.price ?? null), kind: plan.kind || 'video' });
   const [error, setError] = useState('');
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
@@ -45,7 +45,7 @@ function PlanForm({ plan, commit, usedCount, onClose }) {
     if (Number.isNaN(price)) return setError('Preço inválido. Use, por exemplo, 250 ou 250,50.');
     if (price != null && price < 0) return setError('O preço não pode ser negativo.');
     const ok = await commit((d) => {
-      const next = { id: plan.id || uid(), name: f.name.trim(), description: f.description.trim(), price };
+      const next = { id: plan.id || uid(), name: f.name.trim(), description: f.description.trim(), price, kind: f.kind };
       const i = d.plans.findIndex((p) => p.id === next.id);
       if (i >= 0) d.plans[i] = next;
       else d.plans.push(next);
@@ -65,7 +65,14 @@ function PlanForm({ plan, commit, usedCount, onClose }) {
     <Modal title={plan.id ? `Editar ${plan.name}` : 'Novo plano'} onClose={onClose}>
       <form className="stack" onSubmit={save}>
         <Field label="Nome" required><input value={f.name} onChange={set('name')} autoFocus={!plan.id} /></Field>
-        <Field label="Preço padrão por vídeo" hint="Deixe em branco se ainda não definiu."><MoneyInput value={f.price} onChange={set('price')} autoFocus={Boolean(plan.id)} /></Field>
+        <div className="field">
+          <span>Este plano é de</span>
+          <div className="seg" style={{ alignSelf: 'flex-start' }}>
+            <button type="button" className={f.kind === 'video' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'video' }))}>🎬 Vídeo</button>
+            <button type="button" className={f.kind === 'arte' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'arte' }))}>🎨 Arte / design</button>
+          </div>
+        </div>
+        <Field label={f.kind === 'arte' ? 'Preço padrão por arte' : 'Preço padrão por vídeo'} hint="Deixe em branco se ainda não definiu."><MoneyInput value={f.price} onChange={set('price')} autoFocus={Boolean(plan.id)} /></Field>
         <Field label="Descrição"><textarea value={f.description} onChange={set('description')} rows={2} placeholder="Ex.: até 20 segundos, 1 alteração" /></Field>
         {usedCount > 0 && <p className="alert info">As {usedCount} venda(s) deste plano mantêm o valor registrado na época.</p>}
         {error && <p className="alert">{error}</p>}
